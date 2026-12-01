@@ -348,13 +348,16 @@ service cloud.firestore {
       );
     }
 
-    // Activity Templates Collection (Only approved users)
+    // Activity Templates Collection (Only approved users; Admin can inspect/clear all templates)
     match /activity_templates/{templateId} {
       allow get: if isSignedIn() && isValidId(templateId) && (
         isAdmin() ||
         (isApprovedUser() && existing().ownerUid == request.auth.uid)
       );
-      allow list: if isSignedIn() && isApprovedUser() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (isApprovedUser() && resource.data.ownerUid == request.auth.uid)
+      );
 
       allow create: if isSignedIn() &&
         isValidId(templateId) &&
@@ -378,10 +381,10 @@ service cloud.firestore {
           'unitLabel', 'frequency', 'defaultQty', 'sortOrder', 'updatedAt'
         ]);
 
-      allow delete: if isSignedIn() &&
-        isValidId(templateId) &&
-        isApprovedUser() &&
-        existing().ownerUid == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(templateId) && (
+        isAdmin() ||
+        (isApprovedUser() && existing().ownerUid == request.auth.uid)
+      );
     }
   }
 }

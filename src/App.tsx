@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import {
   BookOpen,
@@ -18,6 +18,10 @@ import {
   X,
 } from 'lucide-react';
 import { AccountApprovalGate } from './components/AccountApprovalGate';
+import {
+  AuthGateView,
+  type RegistrationDraft,
+} from './components/AuthGateView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PersonalDashboardView } from './components/PersonalDashboardView';
 import { ProductivityCalculator } from './components/ProductivityCalculator';
@@ -29,6 +33,7 @@ import { UserManagementView } from './components/UserManagementView';
 import { auth } from './firebase';
 import {
   getUserProfile,
+  saveUserProfile,
   signInWithGoogle,
   signOutFirebase,
   subscribeActivityTemplates,
@@ -103,6 +108,7 @@ function NursingProductivityApp() {
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [syncError, setSyncError] = useState('');
   const [editingRecord, setEditingRecord] = useState<WorkloadRecord | null>(null);
+  const pendingRegisterRef = useRef<RegistrationDraft | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -143,8 +149,21 @@ function NursingProductivityApp() {
 
       try {
         const initialProfile = await getUserProfile(fbUser.uid);
+        const draft = pendingRegisterRef.current;
+        pendingRegisterRef.current = null;
+
         if (initialProfile) {
           setUserProfile(initialProfile);
+          setProfileSetupOpen(false);
+        } else if (draft) {
+          const createdProfile = await saveUserProfile({
+            uid: fbUser.uid,
+            email: fbUser.email || '',
+            displayName: draft.displayName || fbUser.displayName || 'บุคลากรพยาบาล',
+            position: draft.position,
+            department: draft.department,
+          });
+          setUserProfile(createdProfile);
           setProfileSetupOpen(false);
         } else {
           setUserProfile(null);
@@ -242,12 +261,14 @@ function NursingProductivityApp() {
     };
   }, [authReady, firebaseUser, userProfile, isApproved]);
 
-  const handleSignIn = async () => {
+  const handleSignIn = async (registerDraft?: RegistrationDraft) => {
+    pendingRegisterRef.current = registerDraft ?? null;
     setSigningIn(true);
     setSyncError('');
     try {
       await signInWithGoogle();
     } catch (err) {
+      pendingRegisterRef.current = null;
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('unauthorized-domain')) {
         const host =
@@ -264,6 +285,7 @@ function NursingProductivityApp() {
   };
 
   const handleSignOut = async () => {
+    pendingRegisterRef.current = null;
     setEditingRecord(null);
     await signOutFirebase();
   };
@@ -353,6 +375,32 @@ function NursingProductivityApp() {
         : userProfile.role === 'supervisor'
           ? '2. หัวหน้างาน (Supervisor · เข้าถึงทุกฟังก์ชันยกเว้นจัดการผู้ใช้)'
           : '3. ผู้ปฏิบัติงาน (User · บันทึกค่างานและดูแดชบอร์ด)';
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)] p-6">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl px-8 py-6 text-center shadow-sm">
+          <div className="w-8 h-8 rounded-full border-2 border-[#0B6E4F] border-t-transparent animate-spin mx-auto" />
+          <p className="mt-3 text-sm font-medium text-[var(--text-secondary)]">
+            กำลังตรวจสอบสิทธิ์การเข้าใช้งานระบบ...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!firebaseUser) {
+    return (
+      <AuthGateView
+        themeMode={themeMode}
+        onChangeTheme={setThemeMode}
+        signingIn={signingIn}
+        errorMsg={syncError}
+        onLoginWithGoogle={() => handleSignIn()}
+        onRegisterWithGoogle={(draft) => handleSignIn(draft)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors">

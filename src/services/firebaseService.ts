@@ -1,9 +1,15 @@
-import { signInWithPopup, signOut } from 'firebase/auth';
+import {
+  browserSessionPersistence,
+  setPersistence,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -92,6 +98,11 @@ function mapDocToUserProfile(
 }
 
 export async function signInWithGoogle(): Promise<void> {
+  try {
+    await setPersistence(auth, browserSessionPersistence);
+  } catch {
+    // fallback if session persistence is restricted in iframe
+  }
   await signInWithPopup(auth, googleProvider);
 }
 
@@ -880,5 +891,46 @@ export async function adminDeleteUser(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, userPath);
+  }
+}
+
+export async function adminClearAllOperationalData(): Promise<{
+  deletedRecords: number;
+  deletedTemplates: number;
+}> {
+  let deletedRecords = 0;
+  let deletedTemplates = 0;
+
+  try {
+    const [recordsSnap, templatesSnap] = await Promise.all([
+      getDocs(collection(db, 'workload_records')),
+      getDocs(collection(db, 'activity_templates')),
+    ]);
+
+    const targets = [
+      ...recordsSnap.docs.map((d) => ({ ref: d.ref, kind: 'record' as const })),
+      ...templatesSnap.docs.map((d) => ({
+        ref: d.ref,
+        kind: 'template' as const,
+      })),
+    ];
+
+    for (let i = 0; i < targets.length; i += 400) {
+      const chunk = targets.slice(i, i + 400);
+      const batch = writeBatch(db);
+      for (const item of chunk) {
+        batch.delete(item.ref);
+        if (item.kind === 'record') {
+          deletedRecords += 1;
+        } else {
+          deletedTemplates += 1;
+        }
+      }
+      await batch.commit();
+    }
+
+    return { deletedRecords, deletedTemplates };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'workload_records');
   }
 }

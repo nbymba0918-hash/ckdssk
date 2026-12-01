@@ -158,7 +158,7 @@ export const DEFAULT_SUPPORT_ITEMS: ActivityTemplateItem[] = [
     stdMinutes: 20,
     unitLabel: 'ครั้ง',
     frequency: 'daily',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 1,
   },
   {
@@ -170,7 +170,7 @@ export const DEFAULT_SUPPORT_ITEMS: ActivityTemplateItem[] = [
     stdMinutes: 25,
     unitLabel: 'ครั้ง',
     frequency: 'daily',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 2,
   },
   {
@@ -182,7 +182,7 @@ export const DEFAULT_SUPPORT_ITEMS: ActivityTemplateItem[] = [
     stdMinutes: 60,
     unitLabel: 'ครั้ง',
     frequency: 'weekly',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 3,
   },
   {
@@ -194,7 +194,7 @@ export const DEFAULT_SUPPORT_ITEMS: ActivityTemplateItem[] = [
     stdMinutes: 90,
     unitLabel: 'ครั้ง',
     frequency: 'weekly',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 4,
   },
   {
@@ -206,7 +206,7 @@ export const DEFAULT_SUPPORT_ITEMS: ActivityTemplateItem[] = [
     stdMinutes: 29,
     unitLabel: 'ครั้ง',
     frequency: 'daily',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 5,
   },
   {
@@ -319,7 +319,7 @@ export const EXTRA_ACTIVITY_LIBRARY: ActivityTemplateItem[] = [
     stdMinutes: 30,
     unitLabel: 'ครั้ง',
     frequency: 'daily',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 20,
   },
   {
@@ -331,7 +331,7 @@ export const EXTRA_ACTIVITY_LIBRARY: ActivityTemplateItem[] = [
     stdMinutes: 15,
     unitLabel: 'ครั้ง',
     frequency: 'daily',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 21,
   },
   {
@@ -343,7 +343,7 @@ export const EXTRA_ACTIVITY_LIBRARY: ActivityTemplateItem[] = [
     stdMinutes: 60,
     unitLabel: 'ครั้ง',
     frequency: 'weekly',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 22,
   },
   {
@@ -355,7 +355,7 @@ export const EXTRA_ACTIVITY_LIBRARY: ActivityTemplateItem[] = [
     stdMinutes: 120,
     unitLabel: 'ครั้ง',
     frequency: 'monthly',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 23,
   },
   {
@@ -367,7 +367,16 @@ export const EXTRA_ACTIVITY_LIBRARY: ActivityTemplateItem[] = [
     stdMinutes: 20,
     unitLabel: 'ครั้ง',
     frequency: 'daily',
-    defaultQty: 1,
+    defaultQty: 0,
     sortOrder: 24,
   },
 ];
+
+export const ALL_REFERENCE_ACTIVITY_LIBRARY: ActivityTemplateItem[] = [
+  ...DEFAULT_INDIRECT_ITEMS,
+  ...DEFAULT_SUPPORT_ITEMS,
+  ...EXTRA_ACTIVITY_LIBRARY,
+].map((item) => ({
+  ...item,
+  defaultQty: 0,
+}));

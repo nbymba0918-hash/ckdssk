@@ -239,9 +239,9 @@ export function getDefaultFormState(
     rnCount: 1,
     naCount: 0,
     otHours: 0,
-    patientsCat1: unit === 'psych_ipd' ? 2 : unit === 'hemodialysis' ? 3 : 4,
+    patientsCat1: 0,
     stdHoursCat1: cat1?.defaultHours ?? 0,
-    patientsCat2: unit === 'psych_ipd' ? 1 : 0,
+    patientsCat2: 0,
     stdHoursCat2: cat2?.defaultHours ?? 0,
     patientsCat3: 0,
     stdHoursCat3: cat3?.defaultHours ?? 0,
@@ -249,29 +249,5 @@ export function getDefaultFormState(
     stdHoursCat4: cat4?.defaultHours ?? 0,
     thresholdMode: 'standard_110',
     notes: '',
-  };
-}
-
-export function getCaseExampleFormState(workDate: string): CalculatorFormState {
-  return {
-    recordScope: 'unit_shift',
-    unit: 'psych_ipd',
-    workDate,
-    shift: 'full_day',
-    shiftHours: 8,
-    rnCount: 5, // เช้า 2 + บ่าย 2 + ดึก 1 = 5 คน
-    naCount: 3, // เช้า 1 + บ่าย 1 + ดึก 1 = 3 คน (รวม 8 คน)
-    otHours: 0,
-    patientsCat1: 4,
-    stdHoursCat1: 2.0,
-    patientsCat2: 8,
-    stdHoursCat2: 3.0,
-    patientsCat3: 5,
-    stdHoursCat3: 5.0,
-    patientsCat4: 1,
-    stdHoursCat4: 8.0,
-    thresholdMode: 'standard_110',
-    notes:
-      'ตัวอย่างมาตรฐานหอผู้ป่วยในจิตเวช 20 เตียง (ผู้ป่วย 18 ราย · เวรเช้า RN2+NA1, เวรบ่าย RN2+NA1, เวรดึก RN1+NA1 = 8 คน × 8 ชม.)',
   };
 }

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Database,
   Lock,
   Search,
   ShieldAlert,
@@ -13,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  adminClearAllOperationalData,
   adminDeleteUser,
   adminUpdateUserAccess,
 } from '../services/firebaseService';
@@ -103,6 +105,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   >({});
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+  const [confirmResetDb, setConfirmResetDb] = useState(false);
+  const [resettingDb, setResettingDb] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -181,6 +185,29 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       );
     } finally {
       setBusyUid(null);
+    }
+  };
+
+  const handleResetOperationalDb = async () => {
+    if (!isAdmin) return;
+    setResettingDb(true);
+    setFeedback('');
+    setErrorMsg('');
+    try {
+      const { deletedRecords, deletedTemplates } =
+        await adminClearAllOperationalData();
+      setConfirmResetDb(false);
+      setFeedback(
+        `ล้างฐานข้อมูลเรียบร้อยแล้ว (ลบบันทึกค่างาน ${deletedRecords} รายการ และชุดกิจกรรม ${deletedTemplates} รายการ) พร้อมบันทึกข้อมูลจริง`,
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถล้างข้อมูลฐานระบบได้',
+      );
+    } finally {
+      setResettingDb(false);
     }
   };
 
@@ -689,6 +716,60 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               )}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      {/* Admin-only Reset Operational Database Section */}
+      <section className="bg-[var(--bg-surface)] border border-rose-200/80 dark:border-rose-900/60 rounded-xl p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+              <Database className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                ล้างข้อมูลทดสอบ/ตัวอย่างในฐานข้อมูล Firebase (Reset to Empty Database)
+              </h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">
+                ลบรายการบันทึกค่างานรายเวรและชุดกิจกรรมงานรอง/งานสนับสนุนทั้งหมดในฐานข้อมูล{' '}
+                <strong className="text-[var(--text-primary)]">ckdssk</strong>{' '}
+                เพื่อให้เริ่มต้นบันทึกข้อมูลใช้งานจริงจากฐานข้อมูลเปล่า (บัญชีผู้ใช้งานและสิทธิ์จะยังคงอยู่)
+              </p>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            {confirmResetDb ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={resettingDb}
+                  onClick={() => void handleResetOperationalDb()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60 rounded-lg transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {resettingDb ? 'กำลังล้างฐานข้อมูล...' : 'ยืนยันลบข้อมูลทั้งหมด'}
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingDb}
+                  onClick={() => setConfirmResetDb(false)}
+                  className="px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] bg-[var(--bg-muted)] hover:opacity-85 rounded-lg"
+                >
+                  ยกเลิก
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmResetDb(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                ล้างข้อมูลค่างานทั้งหมดเป็นฐานเปล่า
+              </button>
+            )}
+          </div>
         </div>
       </section>
     </div>

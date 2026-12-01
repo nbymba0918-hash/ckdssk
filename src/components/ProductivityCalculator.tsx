@@ -3,7 +3,6 @@ import {
   Activity,
   AlertCircle,
   BedDouble,
-  BookOpen,
   Calculator,
   CalendarClock,
   CheckCircle2,
@@ -23,11 +22,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  DEFAULT_INDIRECT_ITEMS,
-  DEFAULT_SUPPORT_ITEMS,
-} from '../constants/activityLibrary';
-import {
-  getCaseExampleFormState,
   getDefaultFormState,
   SHIFT_LABELS,
   STATUS_META,
@@ -126,12 +120,10 @@ export const ProductivityCalculator: React.FC<ProductivityCalculatorProps> = ({
     getDefaultFormState(initialUnit, todayStr),
   );
   const [indirectEntries, setIndirectEntries] = useState<ActivityEntryInput[]>(
-    () =>
-      DEFAULT_INDIRECT_ITEMS.map((item) => ({ item, qty: item.defaultQty })),
+    [],
   );
   const [supportEntries, setSupportEntries] = useState<ActivityEntryInput[]>(
-    () =>
-      DEFAULT_SUPPORT_ITEMS.map((item) => ({ item, qty: item.defaultQty })),
+    [],
   );
 
   const [templatesHydratedUid, setTemplatesHydratedUid] = useState<string>('');
@@ -145,12 +137,8 @@ export const ProductivityCalculator: React.FC<ProductivityCalculatorProps> = ({
   useEffect(() => {
     if (!currentUser) {
       if (templatesHydratedUid) {
-        setIndirectEntries(
-          DEFAULT_INDIRECT_ITEMS.map((item) => ({ item, qty: item.defaultQty })),
-        );
-        setSupportEntries(
-          DEFAULT_SUPPORT_ITEMS.map((item) => ({ item, qty: item.defaultQty })),
-        );
+        setIndirectEntries([]);
+        setSupportEntries([]);
         setTemplatesHydratedUid('');
       }
       return;
@@ -163,35 +151,31 @@ export const ProductivityCalculator: React.FC<ProductivityCalculatorProps> = ({
       .filter((t) => t.activityType === 'support')
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
-    if (savedTemplates.length > 0) {
-      if (savedInd.length > 0) {
-        setIndirectEntries((prev) => {
-          const prevQty = new Map(prev.map((e) => [e.item.templateId, e.qty]));
-          return savedInd.map((item) => ({
-            item,
-            qty:
-              templatesHydratedUid === currentUser.uid &&
-              prevQty.has(item.templateId)
-                ? prevQty.get(item.templateId)!
-                : item.defaultQty,
-          }));
-        });
-      }
-      if (savedSup.length > 0) {
-        setSupportEntries((prev) => {
-          const prevQty = new Map(prev.map((e) => [e.item.templateId, e.qty]));
-          return savedSup.map((item) => ({
-            item,
-            qty:
-              templatesHydratedUid === currentUser.uid &&
-              prevQty.has(item.templateId)
-                ? prevQty.get(item.templateId)!
-                : item.defaultQty,
-          }));
-        });
-      }
-      setTemplatesHydratedUid(currentUser.uid);
-    }
+    setIndirectEntries((prev) => {
+      const prevQty = new Map(prev.map((e) => [e.item.templateId, e.qty]));
+      return savedInd.map((item) => ({
+        item,
+        qty:
+          templatesHydratedUid === currentUser.uid &&
+          prevQty.has(item.templateId)
+            ? prevQty.get(item.templateId)!
+            : item.defaultQty,
+      }));
+    });
+
+    setSupportEntries((prev) => {
+      const prevQty = new Map(prev.map((e) => [e.item.templateId, e.qty]));
+      return savedSup.map((item) => ({
+        item,
+        qty:
+          templatesHydratedUid === currentUser.uid &&
+          prevQty.has(item.templateId)
+            ? prevQty.get(item.templateId)!
+            : item.defaultQty,
+      }));
+    });
+
+    setTemplatesHydratedUid(currentUser.uid);
   }, [currentUser, savedTemplates, templatesHydratedUid]);
 
   useEffect(() => {
@@ -268,22 +252,10 @@ export const ProductivityCalculator: React.FC<ProductivityCalculatorProps> = ({
     });
   };
 
-  const handleLoadCaseExample = () => {
-    setForm(getCaseExampleFormState(form.workDate || todayStr));
-    setIndirectEntries((prev) => prev.map((e) => ({ ...e, qty: 0 })));
-    setSupportEntries((prev) => prev.map((e) => ({ ...e, qty: 0 })));
-    setSaveNotice('');
-    setValidationError('');
-  };
-
   const handleReset = () => {
     setForm(getDefaultFormState(form.unit, todayStr));
-    setIndirectEntries((prev) =>
-      prev.map((e) => ({ ...e, qty: e.item.defaultQty })),
-    );
-    setSupportEntries((prev) =>
-      prev.map((e) => ({ ...e, qty: e.item.defaultQty })),
-    );
+    setIndirectEntries((prev) => prev.map((e) => ({ ...e, qty: 0 })));
+    setSupportEntries((prev) => prev.map((e) => ({ ...e, qty: 0 })));
     setSaveNotice('');
     setValidationError('');
     if (editingRecord) onCancelEdit();
@@ -526,19 +498,11 @@ export const ProductivityCalculator: React.FC<ProductivityCalculatorProps> = ({
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={handleLoadCaseExample}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#0B6E4F] dark:text-emerald-300 bg-[#0B6E4F]/10 hover:bg-[#0B6E4F]/15 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-[#0B6E4F]/25 dark:border-emerald-500/30 rounded-lg transition-colors whitespace-nowrap"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                โหลดตัวอย่างจริง (101.56%)
-              </button>
-              <button
-                type="button"
                 onClick={handleReset}
                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] bg-[var(--bg-muted)] hover:opacity-85 border border-[var(--border-subtle)] rounded-lg transition-colors whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                รีเซ็ตค่า
+                รีเซ็ตค่าเป็นศูนย์
               </button>
             </div>
           </div>

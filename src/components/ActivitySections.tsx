@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import {
-  EXTRA_ACTIVITY_LIBRARY,
+  ALL_REFERENCE_ACTIVITY_LIBRARY,
   FREQUENCY_META,
   INDIRECT_CATEGORIES,
   SUPPORT_CATEGORIES,
@@ -131,7 +131,7 @@ export const ActivitySections: React.FC<ActivitySectionsProps> = ({
     setFormMinutes(type === 'indirect' ? 15 : 20);
     setFormUnitLabel(type === 'indirect' ? 'ราย' : 'ครั้ง');
     setFormFreq(type === 'indirect' ? 'per_shift' : 'daily');
-    setFormQty(1);
+    setFormQty(0);
     setModalMode('add');
   };
 
@@ -202,7 +202,7 @@ export const ActivitySections: React.FC<ActivitySectionsProps> = ({
         (e) => e.item.templateId,
       ),
     );
-    return EXTRA_ACTIVITY_LIBRARY.filter((item) => {
+    return ALL_REFERENCE_ACTIVITY_LIBRARY.filter((item) => {
       if (item.activityType !== libraryOpenType) return false;
       if (librarySearch.trim()) {
         const q = librarySearch.trim().toLowerCase();
@@ -312,8 +312,34 @@ export const ActivitySections: React.FC<ActivitySectionsProps> = ({
         </div>
 
         {indirectEntries.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[var(--text-muted)]">
-            ยังไม่มีรายการงานรอง กด "+ เพิ่มประเภทงานรอง" หรือเลือกจาก "คลังประเภทงาน"
+          <div className="p-8 text-center">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              ยังไม่มีรายการงานรอง (ฐานข้อมูลว่างพร้อมใช้งานจริง)
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              เริ่มต้นบันทึกค่างานรองโดยเพิ่มรายการใหม่ด้วยตนเอง หรือเลือกจากคลังประเภทงานมาตรฐาน
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => openAddModal('indirect')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                เพิ่มประเภทงานรอง
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLibrarySearch('');
+                  setLibraryOpenType('indirect');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-muted)] border border-[var(--border-input)] rounded-lg transition-colors"
+              >
+                <Database className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                เลือกจากคลังประเภทงาน
+              </button>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -543,8 +569,34 @@ export const ActivitySections: React.FC<ActivitySectionsProps> = ({
         </div>
 
         {supportEntries.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[var(--text-muted)]">
-            ยังไม่มีรายการงานสนับสนุน กด "+ เพิ่มประเภทงานสนับสนุน" หรือเลือกจาก "คลังประเภทงาน"
+          <div className="p-8 text-center">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              ยังไม่มีรายการงานสนับสนุน (ฐานข้อมูลว่างพร้อมใช้งานจริง)
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              เริ่มต้นบันทึกค่างานสนับสนุนโดยเพิ่มรายการใหม่ด้วยตนเอง หรือเลือกจากคลังประเภทงานมาตรฐาน
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => openAddModal('support')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-violet-700 hover:bg-violet-800 rounded-lg transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                เพิ่มประเภทงานสนับสนุน
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLibrarySearch('');
+                  setLibraryOpenType('support');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-muted)] border border-[var(--border-input)] rounded-lg transition-colors"
+              >
+                <Database className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                เลือกจากคลังประเภทงาน
+              </button>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">
