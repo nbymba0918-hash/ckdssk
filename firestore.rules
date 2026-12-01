@@ -1,0 +1,387 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'nbymba0918@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isSupervisor() {
+      return isSignedIn() && exists(/databases/$(database)/documents/supervisors/$(request.auth.uid));
+    }
+
+    function isApprovedUser() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approvalStatus == 'approved'
+      );
+    }
+
+    // 3. Validation Blueprints
+    function isValidPosition(pos) {
+      return pos in ['RN', 'PN', 'NA', 'หัวหน้าหอผู้ป่วย'];
+    }
+
+    function isValidDepartment(dept) {
+      return dept in ['hemodialysis', 'psych_ipd', 'psych_opd', 'all'];
+    }
+
+    function isValidUnit(unit) {
+      return unit in ['hemodialysis', 'psych_ipd', 'psych_opd'];
+    }
+
+    function isValidRole(role) {
+      return role in ['admin', 'supervisor', 'user'];
+    }
+
+    function isValidApprovalStatus(status) {
+      return status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'position', 'department', 'role',
+          'approvalStatus', 'approvedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'position', 'department', 'role',
+          'approvalStatus', 'approvedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isValidPosition(data.position) &&
+        isValidDepartment(data.department) &&
+        isValidRole(data.role) &&
+        isValidApprovalStatus(data.approvalStatus) &&
+        data.approvedBy is string && data.approvedBy.size() <= 128 && (data.approvedBy == '' || isValidId(data.approvedBy)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoleMarker(data, targetUid) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == targetUid &&
+        isValidId(data.grantedBy) &&
+        data.grantedBy == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWorkloadRecord(data, recordId) {
+      return data.keys().hasAll([
+          'recordId', 'ownerUid', 'staffName', 'staffPosition', 'recordScope',
+          'unit', 'workDate', 'shift', 'shiftHours', 'staffCount', 'rnCount',
+          'naCount', 'otHours', 'patientsCat1', 'stdHoursCat1', 'patientsCat2',
+          'stdHoursCat2', 'patientsCat3', 'stdHoursCat3', 'patientsCat4',
+          'stdHoursCat4', 'totalPatients', 'directHours', 'indirectHours',
+          'supportHours', 'indirectSummary', 'supportSummary', 'requiredHours',
+          'actualHours', 'productivityPercent', 'status', 'thresholdMode',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'recordId', 'ownerUid', 'staffName', 'staffPosition', 'recordScope',
+          'unit', 'workDate', 'shift', 'shiftHours', 'staffCount', 'rnCount',
+          'naCount', 'otHours', 'patientsCat1', 'stdHoursCat1', 'patientsCat2',
+          'stdHoursCat2', 'patientsCat3', 'stdHoursCat3', 'patientsCat4',
+          'stdHoursCat4', 'totalPatients', 'directHours', 'indirectHours',
+          'supportHours', 'indirectSummary', 'supportSummary', 'requiredHours',
+          'actualHours', 'productivityPercent', 'status', 'thresholdMode',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.recordId) &&
+        data.recordId == recordId &&
+        isValidId(data.ownerUid) &&
+        data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100 &&
+        isValidPosition(data.staffPosition) &&
+        data.recordScope in ['individual', 'unit_shift'] &&
+        isValidUnit(data.unit) &&
+        data.workDate is string && data.workDate.size() == 10 && data.workDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.shift in ['morning', 'afternoon', 'night', 'full_day'] &&
+        data.shiftHours is number && data.shiftHours >= 1 && data.shiftHours <= 24 &&
+        data.staffCount is number && data.staffCount >= 1 && data.staffCount <= 400 &&
+        data.rnCount is number && data.rnCount >= 0 && data.rnCount <= 200 &&
+        data.naCount is number && data.naCount >= 0 && data.naCount <= 200 &&
+        data.otHours is number && data.otHours >= 0 && data.otHours <= 200 &&
+        data.patientsCat1 is number && data.patientsCat1 >= 0 && data.patientsCat1 <= 500 &&
+        data.stdHoursCat1 is number && data.stdHoursCat1 >= 0 && data.stdHoursCat1 <= 24 &&
+        data.patientsCat2 is number && data.patientsCat2 >= 0 && data.patientsCat2 <= 500 &&
+        data.stdHoursCat2 is number && data.stdHoursCat2 >= 0 && data.stdHoursCat2 <= 24 &&
+        data.patientsCat3 is number && data.patientsCat3 >= 0 && data.patientsCat3 <= 500 &&
+        data.stdHoursCat3 is number && data.stdHoursCat3 >= 0 && data.stdHoursCat3 <= 24 &&
+        data.patientsCat4 is number && data.patientsCat4 >= 0 && data.patientsCat4 <= 500 &&
+        data.stdHoursCat4 is number && data.stdHoursCat4 >= 0 && data.stdHoursCat4 <= 24 &&
+        data.totalPatients is number && data.totalPatients >= 0 && data.totalPatients <= 2000 &&
+        data.directHours is number && data.directHours >= 0 && data.directHours <= 10000 &&
+        data.indirectHours is number && data.indirectHours >= 0 && data.indirectHours <= 1000 &&
+        data.supportHours is number && data.supportHours >= 0 && data.supportHours <= 1000 &&
+        data.indirectSummary is string && data.indirectSummary.size() <= 1000 &&
+        data.supportSummary is string && data.supportSummary.size() <= 1000 &&
+        data.requiredHours is number && data.requiredHours >= 0 && data.requiredHours <= 12000 &&
+        data.actualHours is number && data.actualHours > 0 && data.actualHours <= 10000 &&
+        data.productivityPercent is number && data.productivityPercent >= 0 && data.productivityPercent <= 5000 &&
+        data.status in ['under', 'optimal', 'overload'] &&
+        data.thresholdMode in ['standard_110', 'strict_105', 'extended_115'] &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityTemplate(data, templateId) {
+      return data.keys().hasAll([
+          'templateId', 'ownerUid', 'activityType', 'title', 'description',
+          'category', 'stdMinutes', 'unitLabel', 'frequency', 'defaultQty',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'templateId', 'ownerUid', 'activityType', 'title', 'description',
+          'category', 'stdMinutes', 'unitLabel', 'frequency', 'defaultQty',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.templateId) &&
+        data.templateId == templateId &&
+        isValidId(data.ownerUid) &&
+        data.activityType in ['indirect', 'support'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.stdMinutes is number && data.stdMinutes >= 1 && data.stdMinutes <= 1440 &&
+        data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 30 &&
+        data.frequency in ['per_shift', 'daily', 'weekly', 'monthly'] &&
+        data.defaultQty is number && data.defaultQty >= 0 && data.defaultQty <= 1000 &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Users Profile Collection (User management & approval strictly Admin-only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().role == 'user' && incoming().approvalStatus == 'pending' && incoming().approvedBy == '') ||
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().approvalStatus == 'approved' && incoming().approvedBy == request.auth.uid)
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isBootstrappedAdmin() &&
+            isOwner(userId) &&
+            incoming().role == 'admin' &&
+            incoming().approvalStatus == 'approved' &&
+            incoming().approvedBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'position', 'department', 'role', 'approvalStatus', 'approvedBy', 'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin() &&
+            (!isOwner(userId) || (incoming().role == existing().role && incoming().approvalStatus == existing().approvalStatus)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'position', 'department', 'role', 'approvalStatus', 'approvedBy', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().approvalStatus == existing().approvalStatus &&
+            incoming().approvedBy == existing().approvedBy &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'position', 'department', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && isAdmin() && userId != request.auth.uid;
+
+      // Isolated Private Email PII (only owner or Admin can read)
+      match /private/info {
+        allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(userId) && isAdmin() && userId != request.auth.uid;
+      }
+    }
+
+    // Trusted Admin Role Markers
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(adminUid) &&
+        isAdmin() &&
+        isValidRoleMarker(incoming(), adminUid) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(adminUid) &&
+        isAdmin() &&
+        isValidRoleMarker(incoming(), adminUid) &&
+        incoming().createdAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'grantedBy', 'createdAt']);
+      allow delete: if isSignedIn() && isValidId(adminUid) && isAdmin() && adminUid != request.auth.uid;
+    }
+
+    // Trusted Supervisor Role Markers
+    match /supervisors/{supervisorUid} {
+      allow get: if isSignedIn() && isValidId(supervisorUid) && (isOwner(supervisorUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(supervisorUid) &&
+        isAdmin() &&
+        isValidRoleMarker(incoming(), supervisorUid) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(supervisorUid) &&
+        isAdmin() &&
+        isValidRoleMarker(incoming(), supervisorUid) &&
+        incoming().createdAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'grantedBy', 'createdAt']);
+      allow delete: if isSignedIn() && isValidId(supervisorUid) && isAdmin();
+    }
+
+    // Workload Records Collection (Only approved users; supervisors & admins can view/delete team records)
+    match /workload_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (
+        isAdmin() ||
+        (isApprovedUser() && (existing().ownerUid == request.auth.uid || isSupervisor()))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (isApprovedUser() && (resource.data.ownerUid == request.auth.uid || isSupervisor()))
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidWorkloadRecord(incoming(), recordId) &&
+        isApprovedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidWorkloadRecord(incoming(), recordId) &&
+        isApprovedUser() &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().recordId == existing().recordId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'staffName', 'staffPosition', 'recordScope', 'unit', 'workDate',
+          'shift', 'shiftHours', 'staffCount', 'rnCount', 'naCount', 'otHours',
+          'patientsCat1', 'stdHoursCat1', 'patientsCat2', 'stdHoursCat2',
+          'patientsCat3', 'stdHoursCat3', 'patientsCat4', 'stdHoursCat4',
+          'totalPatients', 'directHours', 'indirectHours', 'supportHours',
+          'indirectSummary', 'supportSummary', 'requiredHours', 'actualHours',
+          'productivityPercent', 'status', 'thresholdMode', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(recordId) && (
+        isAdmin() ||
+        (isApprovedUser() && (existing().ownerUid == request.auth.uid || isSupervisor()))
+      );
+    }
+
+    // Activity Templates Collection (Only approved users)
+    match /activity_templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && (
+        isAdmin() ||
+        (isApprovedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isSignedIn() && isApprovedUser() && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(templateId) &&
+        isValidActivityTemplate(incoming(), templateId) &&
+        isApprovedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(templateId) &&
+        isValidActivityTemplate(incoming(), templateId) &&
+        isApprovedUser() &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().templateId == existing().templateId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'activityType', 'title', 'description', 'category', 'stdMinutes',
+          'unitLabel', 'frequency', 'defaultQty', 'sortOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() &&
+        isValidId(templateId) &&
+        isApprovedUser() &&
+        existing().ownerUid == request.auth.uid;
+    }
+  }
+}

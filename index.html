@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ระบบคำนวณค่างานแผนกไตเทียมและจิตเวช โรงพยาบาลสังขละบุรี</title>
+    <meta
+      name="description"
+      content="ระบบคำนวณผลิตภาพทางการพยาบาล (Nursing Productivity) แผนกไตเทียมและจิตเวช โรงพยาบาลสังขละบุรี ตามแนวทางสภาการพยาบาลและกองการพยาบาล กระทรวงสาธารณสุข"
+    />
+    <meta
+      property="og:title"
+      content="ระบบคำนวณค่างานแผนกไตเทียมและจิตเวช โรงพยาบาลสังขละบุรี"
+    />
+    <meta
+      property="og:description"
+      content="ระบบคำนวณผลิตภาพทางการพยาบาล (Nursing Productivity) แผนกไตเทียมและจิตเวช โรงพยาบาลสังขละบุรี"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased selection:bg-[#0B6E4F]/20 selection:text-[#0B6E4F] dark:selection:bg-emerald-500/30 dark:selection:text-emerald-200">
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('sk_theme_mode');
+          if (t === 'dark') document.documentElement.classList.add('dark');
+          else if (t === 'eyecare') document.documentElement.classList.add('eyecare');
+        } catch (e) {}
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant eyecare (&:where(.eyecare, .eyecare *));
+
+@layer base {
+  :root {
+    --font-sans: "IBM Plex Sans Thai", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --bg-canvas: #f4f7f6;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f8fafc;
+    --bg-muted: #f1f5f9;
+    --bg-input: #ffffff;
+    --border-subtle: #e2e8f0;
+    --border-input: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-primary: #0b6e4f;
+    --accent-primary-hover: #09593f;
+    --accent-soft: rgba(11, 110, 79, 0.1);
+  }
+
+  .eyecare {
+    --bg-canvas: #ede9de;
+    --bg-surface: #f7f4eb;
+    --bg-subtle: #efeadd;
+    --bg-muted: #e6e0d1;
+    --bg-input: #fbf9f3;
+    --border-subtle: #d6cebc;
+    --border-input: #c3b9a4;
+    --text-primary: #2a2822;
+    --text-secondary: #4d493e;
+    --text-muted: #6e695b;
+    --accent-primary: #0e6b4e;
+    --accent-primary-hover: #0a543d;
+    --accent-soft: rgba(14, 107, 78, 0.12);
+    color-scheme: light;
+  }
+
+  .dark {
+    --bg-canvas: #0b1118;
+    --bg-surface: #131c26;
+    --bg-subtle: #182330;
+    --bg-muted: #1e2b3b;
+    --bg-input: #0f1720;
+    --border-subtle: #253447;
+    --border-input: #33465e;
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --accent-primary: #10b981;
+    --accent-primary-hover: #059669;
+    --accent-soft: rgba(16, 185, 129, 0.15);
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

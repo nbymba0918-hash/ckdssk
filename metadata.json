@@ -1,0 +1,8 @@
+{
+  "name": "ระบบคำนวณค่างานแผนกไตเทียมและจิตเวช โรงพยาบาลสังขละบุรี",
+  "description": "ระบบคำนวณผลิตภาพทางการพยาบาล (Nursing Productivity) แผนกไตเทียมและจิตเวช โรงพยาบาลสังขละบุรี ตามแนวทางสภาการพยาบาลและกองการพยาบาล กระทรวงสาธารณสุข",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

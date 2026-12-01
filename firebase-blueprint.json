@@ -1,0 +1,343 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public/team nursing staff profile stored in Firestore without PII email, enforcing 3-tier RBAC and admin approval status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nurse, supervisor, or admin display name in Thai or English."
+        },
+        "position": {
+          "type": "string",
+          "enum": ["RN", "PN", "NA", "หัวหน้าหอผู้ป่วย"],
+          "description": "Clinical nursing staff position."
+        },
+        "department": {
+          "type": "string",
+          "enum": ["hemodialysis", "psych_ipd", "psych_opd", "all"],
+          "description": "Primary clinical unit assignment."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "supervisor", "user"],
+          "description": "3-tier RBAC role: admin (all + user management), supervisor (all except user management), user (calculator + dashboard only)."
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Admin approval gate controlling system access."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the admin who approved or rejected this user (empty string if pending)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "position",
+        "department",
+        "role",
+        "approvalStatus",
+        "approvedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated private PII document containing the user's verified email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID owning this private PII document."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150,
+          "description": "Google account email address."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated update timestamp."
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "RoleMarker": {
+      "title": "RoleMarker",
+      "description": "Trusted admin or supervisor marker document used for RBAC verification in Firestore rules.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID granted elevated privileges."
+        },
+        "grantedBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID of the admin who granted this role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "WorkloadRecord": {
+      "title": "WorkloadRecord",
+      "description": "Nursing productivity calculation shift record (Direct + Indirect + Support Care).",
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "staffName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "staffPosition": {
+          "type": "string",
+          "enum": ["RN", "PN", "NA", "หัวหน้าหอผู้ป่วย"]
+        },
+        "recordScope": {
+          "type": "string",
+          "enum": ["individual", "unit_shift"]
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["hemodialysis", "psych_ipd", "psych_opd"]
+        },
+        "workDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["morning", "afternoon", "night", "full_day"]
+        },
+        "shiftHours": { "type": "number" },
+        "staffCount": { "type": "number" },
+        "rnCount": { "type": "number" },
+        "naCount": { "type": "number" },
+        "otHours": { "type": "number" },
+        "patientsCat1": { "type": "number" },
+        "stdHoursCat1": { "type": "number" },
+        "patientsCat2": { "type": "number" },
+        "stdHoursCat2": { "type": "number" },
+        "patientsCat3": { "type": "number" },
+        "stdHoursCat3": { "type": "number" },
+        "patientsCat4": { "type": "number" },
+        "stdHoursCat4": { "type": "number" },
+        "totalPatients": { "type": "number" },
+        "directHours": { "type": "number" },
+        "indirectHours": { "type": "number" },
+        "supportHours": { "type": "number" },
+        "indirectSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "supportSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "requiredHours": { "type": "number" },
+        "actualHours": { "type": "number" },
+        "productivityPercent": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["under", "optimal", "overload"]
+        },
+        "thresholdMode": {
+          "type": "string",
+          "enum": ["standard_110", "strict_105", "extended_115"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recordId",
+        "ownerUid",
+        "staffName",
+        "staffPosition",
+        "recordScope",
+        "unit",
+        "workDate",
+        "shift",
+        "shiftHours",
+        "staffCount",
+        "rnCount",
+        "naCount",
+        "otHours",
+        "patientsCat1",
+        "stdHoursCat1",
+        "patientsCat2",
+        "stdHoursCat2",
+        "patientsCat3",
+        "stdHoursCat3",
+        "patientsCat4",
+        "stdHoursCat4",
+        "totalPatients",
+        "directHours",
+        "indirectHours",
+        "supportHours",
+        "indirectSummary",
+        "supportSummary",
+        "requiredHours",
+        "actualHours",
+        "productivityPercent",
+        "status",
+        "thresholdMode",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityTemplate": {
+      "title": "ActivityTemplate",
+      "description": "Custom or saved indirect/support nursing care activity template per approved staff member.",
+      "type": "object",
+      "properties": {
+        "templateId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "activityType": {
+          "type": "string",
+          "enum": ["indirect", "support"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "stdMinutes": { "type": "number" },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["per_shift", "daily", "weekly", "monthly"]
+        },
+        "defaultQty": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "templateId",
+        "ownerUid",
+        "activityType",
+        "title",
+        "description",
+        "category",
+        "stdMinutes",
+        "unitLabel",
+        "frequency",
+        "defaultQty",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores nursing user profile, 3-tier role, and admin approval status without PII."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Stores isolated private email PII accessible only to the owner or verified admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/RoleMarker" },
+      "description": "Trusted lookup documents granting admin role in Firestore rules."
+    },
+    "/supervisors/{supervisorUid}": {
+      "schema": { "$ref": "#/entities/RoleMarker" },
+      "description": "Trusted lookup documents granting supervisor role in Firestore rules."
+    },
+    "/workload_records/{recordId}": {
+      "schema": { "$ref": "#/entities/WorkloadRecord" },
+      "description": "Nursing shift productivity calculations owned by approved recording nurses."
+    },
+    "/activity_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/ActivityTemplate" },
+      "description": "Saved indirect care and support work activity templates owned by approved nurses."
+    }
+  }
+}
