@@ -249,7 +249,13 @@ function NursingProductivityApp() {
       await signInWithGoogle();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (!msg.includes('popup-closed-by-user')) {
+      if (msg.includes('unauthorized-domain')) {
+        const host =
+          typeof window !== 'undefined' ? window.location.hostname : '';
+        setSyncError(
+          `โดเมน "${host}" ยังไม่ได้รับอนุญาตให้ล็อกอิน Google กรุณาเพิ่มโดเมนนี้ใน Firebase Console > Authentication > Settings > Authorized domains`,
+        );
+      } else if (!msg.includes('popup-closed-by-user')) {
         setSyncError('ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง');
       }
     } finally {
@@ -361,7 +367,7 @@ function NursingProductivityApp() {
             className="flex items-center gap-3 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B6E4F] rounded-lg"
           >
             <img
-              src="/assets/aistudio/Logo_SK_26693d5e.png"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_SK_26693d5e.png`}
               alt="โรงพยาบาลสังขละบุรี"
               className="w-9 h-9 object-contain shrink-0 rounded-full bg-white p-0.5"
             />
