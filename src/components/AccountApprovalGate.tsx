@@ -63,7 +63,7 @@ export const AccountApprovalGate: React.FC<AccountApprovalGateProps> = ({
           </div>
           {userProfile.email && (
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[var(--text-muted)]">อีเมล Google</span>
+              <span className="text-[var(--text-muted)]">อีเมลผู้ใช้งาน</span>
               <span className="font-mono-tabular text-[var(--text-secondary)]">
                 {userProfile.email}
               </span>

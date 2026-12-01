@@ -312,6 +312,67 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AdminClaimConfig": {
+      "title": "AdminClaimConfig",
+      "description": "One-time immutable bootstrap claim marker locking first-run creation of the admin username account.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["admin_claim"]
+        },
+        "claimed": {
+          "type": "boolean"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["configId", "claimed", "claimedByUid", "claimedAt"]
+    },
+    "DatabaseBootstrapConfig": {
+      "title": "DatabaseBootstrapConfig",
+      "description": "Tracks one-time automatic sample-data cleanup on Firestore database ckdssk.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["database_bootstrap"]
+        },
+        "autoClearedSampleData": {
+          "type": "boolean"
+        },
+        "clearedRecords": {
+          "type": "number"
+        },
+        "clearedTemplates": {
+          "type": "number"
+        },
+        "clearedBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "clearedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "configId",
+        "autoClearedSampleData",
+        "clearedRecords",
+        "clearedTemplates",
+        "clearedBy",
+        "clearedAt"
+      ]
     }
   },
   "firestore": {
@@ -338,6 +399,14 @@
     "/activity_templates/{templateId}": {
       "schema": { "$ref": "#/entities/ActivityTemplate" },
       "description": "Saved indirect care and support work activity templates owned by approved nurses."
+    },
+    "/system_config/admin_claim": {
+      "schema": { "$ref": "#/entities/AdminClaimConfig" },
+      "description": "One-time lock marker for claiming the admin username account."
+    },
+    "/system_config/database_bootstrap": {
+      "schema": { "$ref": "#/entities/DatabaseBootstrapConfig" },
+      "description": "One-time automatic empty-database initialization marker."
     }
   }
 }

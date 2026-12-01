@@ -20,7 +20,10 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'password'
+      );
     }
 
     function isOwner(uid) {
@@ -28,7 +31,15 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isSignedIn() && request.auth.token.email == 'nbymba0918@gmail.com';
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'nbymba0918@gmail.com';
+    }
+
+    function isClaimedAdminEmail() {
+      return request.auth != null &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email == 'admin@ckdssk.sangkhlaburi.local';
     }
 
     function isAdmin() {
@@ -107,6 +118,32 @@ service cloud.firestore {
         isValidId(data.grantedBy) &&
         data.grantedBy == request.auth.uid &&
         data.createdAt is timestamp;
+    }
+
+    function isValidAdminClaim(data) {
+      return data.keys().hasAll(['configId', 'claimed', 'claimedByUid', 'claimedAt']) &&
+        data.keys().hasOnly(['configId', 'claimed', 'claimedByUid', 'claimedAt']) &&
+        data.configId == 'admin_claim' &&
+        data.claimed == true &&
+        isValidId(data.claimedByUid) &&
+        data.claimedByUid == request.auth.uid &&
+        data.claimedAt is timestamp;
+    }
+
+    function isValidDatabaseBootstrap(data) {
+      return data.keys().hasAll([
+          'configId', 'autoClearedSampleData', 'clearedRecords', 'clearedTemplates', 'clearedBy', 'clearedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'configId', 'autoClearedSampleData', 'clearedRecords', 'clearedTemplates', 'clearedBy', 'clearedAt'
+        ]) &&
+        data.configId == 'database_bootstrap' &&
+        data.autoClearedSampleData is bool &&
+        data.clearedRecords is number && data.clearedRecords >= 0 && data.clearedRecords <= 100000 &&
+        data.clearedTemplates is number && data.clearedTemplates >= 0 && data.clearedTemplates <= 100000 &&
+        isValidId(data.clearedBy) &&
+        data.clearedBy == request.auth.uid &&
+        data.clearedAt is timestamp;
     }
 
     function isValidWorkloadRecord(data, recordId) {
@@ -197,6 +234,30 @@ service cloud.firestore {
 
     // 4. Collection Rules
 
+    // System Config: One-time admin claim & one-time auto-cleanup flag
+    match /system_config/admin_claim {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isClaimedAdminEmail() &&
+        !exists(/databases/$(database)/documents/system_config/admin_claim) &&
+        isValidAdminClaim(incoming()) &&
+        incoming().claimedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /system_config/database_bootstrap {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidDatabaseBootstrap(incoming()) &&
+        incoming().clearedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidDatabaseBootstrap(incoming()) &&
+        incoming().configId == existing().configId &&
+        incoming().clearedAt == request.time;
+      allow delete: if false;
+    }
+
     // Users Profile Collection (User management & approval strictly Admin-only)
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -210,7 +271,15 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           (incoming().role == 'user' && incoming().approvalStatus == 'pending' && incoming().approvedBy == '') ||
-          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().approvalStatus == 'approved' && incoming().approvedBy == request.auth.uid)
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().approvalStatus == 'approved' && incoming().approvedBy == request.auth.uid) ||
+          (
+            isClaimedAdminEmail() &&
+            !exists(/databases/$(database)/documents/system_config/admin_claim) &&
+            existsAfter(/databases/$(database)/documents/system_config/admin_claim) &&
+            incoming().role == 'admin' &&
+            incoming().approvalStatus == 'approved' &&
+            incoming().approvedBy == request.auth.uid
+          )
         );
 
       allow update: if isSignedIn() &&
@@ -274,9 +343,17 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isSignedIn() &&
         isValidId(adminUid) &&
-        isAdmin() &&
         isValidRoleMarker(incoming(), adminUid) &&
-        incoming().createdAt == request.time;
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(adminUid) &&
+            isClaimedAdminEmail() &&
+            !exists(/databases/$(database)/documents/system_config/admin_claim) &&
+            existsAfter(/databases/$(database)/documents/system_config/admin_claim)
+          )
+        );
       allow update: if isSignedIn() &&
         isValidId(adminUid) &&
         isAdmin() &&

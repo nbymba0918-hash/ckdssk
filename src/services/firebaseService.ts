@@ -1,8 +1,12 @@
 import {
   browserSessionPersistence,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
   setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
   collection,
@@ -22,7 +26,11 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { BOOTSTRAP_ADMIN_EMAIL } from '../constants/standards';
+import {
+  ADMIN_AUTH_EMAIL,
+  ADMIN_USERNAME,
+  BOOTSTRAP_ADMIN_EMAIL,
+} from '../constants/standards';
 import {
   auth,
   db,
@@ -97,13 +105,187 @@ function mapDocToUserProfile(
   };
 }
 
-export async function signInWithGoogle(): Promise<void> {
+export function resolveLoginIdentifierToEmail(identifier: string): string {
+  const cleaned = identifier.trim();
+  if (cleaned.toLowerCase() === ADMIN_USERNAME) {
+    return ADMIN_AUTH_EMAIL;
+  }
+  return cleaned;
+}
+
+async function applySessionPersistence(): Promise<void> {
   try {
     await setPersistence(auth, browserSessionPersistence);
   } catch {
     // fallback if session persistence is restricted in iframe
   }
+}
+
+export async function signInWithGoogle(): Promise<void> {
+  await applySessionPersistence();
   await signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithEmailOrUsername(
+  identifier: string,
+  password: string,
+): Promise<void> {
+  const email = resolveLoginIdentifierToEmail(identifier);
+  await applySessionPersistence();
+  const cred = await signInWithEmailAndPassword(auth, email, password);
+
+  // If signing in as the dedicated admin username account and profile/claim wasn't finalized yet
+  if (email.toLowerCase() === ADMIN_AUTH_EMAIL.toLowerCase()) {
+    const safeUid = sanitizeId(cred.user.uid);
+    const claimRef = doc(db, 'system_config', 'admin_claim');
+    const userRef = doc(db, 'users', safeUid);
+    try {
+      const [claimSnap, userSnap] = await Promise.all([
+        getDoc(claimRef),
+        getDoc(userRef),
+      ]);
+      if (!claimSnap.exists() && !userSnap.exists()) {
+        const batch = writeBatch(db);
+        batch.set(claimRef, {
+          configId: 'admin_claim',
+          claimed: true,
+          claimedByUid: safeUid,
+          claimedAt: serverTimestamp(),
+        });
+        batch.set(userRef, {
+          uid: safeUid,
+          displayName: 'ผู้ดูแลระบบ (Admin)',
+          position: 'หัวหน้าหอผู้ป่วย',
+          department: 'all',
+          role: 'admin',
+          approvalStatus: 'approved',
+          approvedBy: safeUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'users', safeUid, 'private', 'info'), {
+          uid: safeUid,
+          email: ADMIN_AUTH_EMAIL,
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'admins', safeUid), {
+          uid: safeUid,
+          grantedBy: safeUid,
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+      }
+    } catch {
+      // handled gracefully by onAuthStateChanged if already claimed
+    }
+  }
+}
+
+export async function claimAdminAccount(password: string): Promise<UserProfile> {
+  await applySessionPersistence();
+  const cred = await createUserWithEmailAndPassword(
+    auth,
+    ADMIN_AUTH_EMAIL,
+    password,
+  );
+  try {
+    await updateProfile(cred.user, { displayName: 'ผู้ดูแลระบบ (Admin)' });
+  } catch {
+    // non-fatal
+  }
+
+  const safeUid = sanitizeId(cred.user.uid);
+  const claimRef = doc(db, 'system_config', 'admin_claim');
+  const userRef = doc(db, 'users', safeUid);
+  const privateRef = doc(db, 'users', safeUid, 'private', 'info');
+  const adminRef = doc(db, 'admins', safeUid);
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(claimRef, {
+      configId: 'admin_claim',
+      claimed: true,
+      claimedByUid: safeUid,
+      claimedAt: serverTimestamp(),
+    });
+    batch.set(userRef, {
+      uid: safeUid,
+      displayName: 'ผู้ดูแลระบบ (Admin)',
+      position: 'หัวหน้าหอผู้ป่วย',
+      department: 'all',
+      role: 'admin',
+      approvalStatus: 'approved',
+      approvedBy: safeUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(privateRef, {
+      uid: safeUid,
+      email: ADMIN_AUTH_EMAIL,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(adminRef, {
+      uid: safeUid,
+      grantedBy: safeUid,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    return {
+      uid: safeUid,
+      displayName: 'ผู้ดูแลระบบ (Admin)',
+      email: ADMIN_AUTH_EMAIL,
+      position: 'หัวหน้าหอผู้ป่วย',
+      department: 'all',
+      role: 'admin',
+      approvalStatus: 'approved',
+      approvedBy: safeUid,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${safeUid}`);
+  }
+}
+
+export async function registerWithEmailPassword(params: {
+  email: string;
+  password: string;
+  displayName: string;
+  position: StaffPosition;
+  department: ClinicalUnit | 'all';
+}): Promise<UserProfile> {
+  const cleanEmail = params.email.trim();
+  const lower = cleanEmail.toLowerCase();
+  if (lower === ADMIN_USERNAME || lower === ADMIN_AUTH_EMAIL.toLowerCase()) {
+    throw new Error('ไม่สามารถลงทะเบียนด้วยชื่อหรืออีเมลผู้ดูแลระบบได้');
+  }
+
+  await applySessionPersistence();
+  const cred = await createUserWithEmailAndPassword(
+    auth,
+    cleanEmail,
+    params.password,
+  );
+  const safeName = params.displayName.trim().slice(0, 100) || 'บุคลากรพยาบาล';
+
+  try {
+    await updateProfile(cred.user, { displayName: safeName });
+  } catch {
+    // non-fatal
+  }
+
+  try {
+    await sendEmailVerification(cred.user);
+  } catch {
+    // verification email is best-effort; admin approval gates access
+  }
+
+  return saveUserProfile({
+    uid: cred.user.uid,
+    email: cleanEmail,
+    displayName: safeName,
+    position: params.position,
+    department: params.department,
+  });
 }
 
 export async function signOutFirebase(): Promise<void> {
@@ -932,5 +1114,46 @@ export async function adminClearAllOperationalData(): Promise<{
     return { deletedRecords, deletedTemplates };
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'workload_records');
+  }
+}
+
+export async function ensureEmptySampleDatabaseOnce(adminUid: string): Promise<{
+  autoCleared: boolean;
+  deletedRecords: number;
+  deletedTemplates: number;
+}> {
+  const safeUid = sanitizeId(adminUid);
+  const bootstrapRef = doc(db, 'system_config', 'database_bootstrap');
+  const path = 'system_config/database_bootstrap';
+
+  try {
+    const snap = await getDoc(bootstrapRef);
+    if (snap.exists() && snap.data()?.autoClearedSampleData === true) {
+      return {
+        autoCleared: false,
+        deletedRecords: 0,
+        deletedTemplates: 0,
+      };
+    }
+
+    const { deletedRecords, deletedTemplates } =
+      await adminClearAllOperationalData();
+
+    await setDoc(bootstrapRef, {
+      configId: 'database_bootstrap',
+      autoClearedSampleData: true,
+      clearedRecords: deletedRecords,
+      clearedTemplates: deletedTemplates,
+      clearedBy: safeUid,
+      clearedAt: serverTimestamp(),
+    });
+
+    return {
+      autoCleared: true,
+      deletedRecords,
+      deletedTemplates,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

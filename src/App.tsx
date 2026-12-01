@@ -20,6 +20,7 @@ import {
 import { AccountApprovalGate } from './components/AccountApprovalGate';
 import {
   AuthGateView,
+  type EmailRegistrationInput,
   type RegistrationDraft,
 } from './components/AuthGateView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -32,8 +33,12 @@ import { SupervisorTeamDashboard } from './components/SupervisorTeamDashboard';
 import { UserManagementView } from './components/UserManagementView';
 import { auth } from './firebase';
 import {
+  claimAdminAccount,
+  ensureEmptySampleDatabaseOnce,
   getUserProfile,
+  registerWithEmailPassword,
   saveUserProfile,
+  signInWithEmailOrUsername,
   signInWithGoogle,
   signOutFirebase,
   subscribeActivityTemplates,
@@ -107,8 +112,12 @@ function NursingProductivityApp() {
   const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [syncError, setSyncError] = useState('');
+  const [autoResetNotice, setAutoResetNotice] = useState('');
+  const [canOfferAdminClaim, setCanOfferAdminClaim] = useState(false);
   const [editingRecord, setEditingRecord] = useState<WorkloadRecord | null>(null);
   const pendingRegisterRef = useRef<RegistrationDraft | null>(null);
+  const activeAuthActionRef = useRef<Promise<void> | null>(null);
+  const autoCleanCheckedUidRef = useRef<string>('');
 
   useEffect(() => {
     const root = document.documentElement;
@@ -134,8 +143,15 @@ function NursingProductivityApp() {
         unsubProfile = null;
       }
 
+      if (activeAuthActionRef.current) {
+        try {
+          await activeAuthActionRef.current;
+        } catch {
+          // ignore; handled by caller
+        }
+      }
+
       setFirebaseUser(fbUser);
-      setSyncError('');
 
       if (!fbUser) {
         setUserProfile(null);
@@ -143,9 +159,14 @@ function NursingProductivityApp() {
         setRecords([]);
         setSavedTemplates([]);
         setAdminUsers([]);
+        setAutoResetNotice('');
+        autoCleanCheckedUidRef.current = '';
         setAuthReady(true);
         return;
       }
+
+      setSyncError('');
+      setCanOfferAdminClaim(false);
 
       try {
         const initialProfile = await getUserProfile(fbUser.uid);
@@ -246,6 +267,21 @@ function NursingProductivityApp() {
 
     let unsubAdminUsers: (() => void) | null = null;
     if (userProfile.role === 'admin') {
+      if (autoCleanCheckedUidRef.current !== userProfile.uid) {
+        autoCleanCheckedUidRef.current = userProfile.uid;
+        void ensureEmptySampleDatabaseOnce(userProfile.uid)
+          .then((res) => {
+            if (res.autoCleared) {
+              setAutoResetNotice(
+                `ระบบล้างข้อมูลตัวอย่างเดิมในฐานข้อมูล ckdssk เป็นฐานเปล่าอัตโนมัติแล้ว (${res.deletedRecords} ค่างาน, ${res.deletedTemplates} กิจกรรม)`,
+              );
+            }
+          })
+          .catch(() => {
+            // non-fatal if already handled or offline
+          });
+      }
+
       unsubAdminUsers = subscribeAdminUsersList(
         (list) => setAdminUsers(list),
         (err) => setSyncError(err.message),
@@ -261,25 +297,122 @@ function NursingProductivityApp() {
     };
   }, [authReady, firebaseUser, userProfile, isApproved]);
 
+  const mapFirebaseAuthError = (err: unknown, isAdminAttempt = false): string => {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('operation-not-allowed') || msg.includes('admin-restricted-operation')) {
+      return 'กรุณาเปิดใช้งาน Email/Password ใน Firebase Console > Authentication > Sign-in method > Email/Password ก่อนใช้งาน';
+    }
+    if (msg.includes('unauthorized-domain')) {
+      const host =
+        typeof window !== 'undefined' ? window.location.hostname : '';
+      return `โดเมน "${host}" ยังไม่ได้รับอนุญาต กรุณาเพิ่มใน Firebase Console > Authentication > Settings > Authorized domains`;
+    }
+    if (msg.includes('email-already-in-use')) {
+      return isAdminAttempt
+        ? 'บัญชี admin ถูกตั้งค่าไว้แล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้'
+        : 'อีเมลนี้ถูกลงทะเบียนไว้ในระบบแล้ว กรุณาใช้แท็บเข้าสู่ระบบ';
+    }
+    if (msg.includes('weak-password')) {
+      return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+    }
+    if (msg.includes('invalid-email')) {
+      return 'รูปแบบอีเมลไม่ถูกต้อง';
+    }
+    if (
+      msg.includes('user-not-found') ||
+      msg.includes('wrong-password') ||
+      msg.includes('invalid-credential')
+    ) {
+      if (isAdminAttempt) {
+        setCanOfferAdminClaim(true);
+        return 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (หากยังไม่เคยเปิดใช้งานบัญชี admin บน Firebase สามารถกดปุ่มเปิดใช้งานด้านล่างได้ทันที)';
+      }
+      return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+    }
+    if (msg.includes('too-many-requests')) {
+      return 'พยายามเข้าสู่ระบบหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่';
+    }
+    if (msg.includes('popup-closed-by-user')) {
+      return '';
+    }
+    return err instanceof Error && err.message
+      ? err.message
+      : 'ไม่สามารถเชื่อมต่อระบบยืนยันตัวตน Firebase ได้';
+  };
+
   const handleSignIn = async (registerDraft?: RegistrationDraft) => {
     pendingRegisterRef.current = registerDraft ?? null;
     setSigningIn(true);
     setSyncError('');
+    setCanOfferAdminClaim(false);
     try {
       await signInWithGoogle();
     } catch (err) {
       pendingRegisterRef.current = null;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('unauthorized-domain')) {
-        const host =
-          typeof window !== 'undefined' ? window.location.hostname : '';
-        setSyncError(
-          `โดเมน "${host}" ยังไม่ได้รับอนุญาตให้ล็อกอิน Google กรุณาเพิ่มโดเมนนี้ใน Firebase Console > Authentication > Settings > Authorized domains`,
-        );
-      } else if (!msg.includes('popup-closed-by-user')) {
-        setSyncError('ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง');
-      }
+      const friendly = mapFirebaseAuthError(err);
+      if (friendly) setSyncError(friendly);
     } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleLoginWithEmailOrUsername = async (
+    identifier: string,
+    password: string,
+  ) => {
+    const isAdminAttempt = identifier.trim().toLowerCase() === 'admin';
+    setSigningIn(true);
+    setSyncError('');
+    setCanOfferAdminClaim(false);
+    const p = signInWithEmailOrUsername(identifier, password);
+    activeAuthActionRef.current = p;
+    try {
+      await p;
+    } catch (err) {
+      const friendly = mapFirebaseAuthError(err, isAdminAttempt);
+      if (friendly) setSyncError(friendly);
+    } finally {
+      activeAuthActionRef.current = null;
+      setSigningIn(false);
+    }
+  };
+
+  const handleRegisterWithEmail = async (input: EmailRegistrationInput) => {
+    setSigningIn(true);
+    setSyncError('');
+    setCanOfferAdminClaim(false);
+    const p = registerWithEmailPassword(input).then((profile) => {
+      setUserProfile(profile);
+      setProfileSetupOpen(false);
+    });
+    activeAuthActionRef.current = p;
+    try {
+      await p;
+    } catch (err) {
+      const friendly = mapFirebaseAuthError(err, false);
+      if (friendly) setSyncError(friendly);
+    } finally {
+      activeAuthActionRef.current = null;
+      setSigningIn(false);
+    }
+  };
+
+  const handleClaimAdmin = async (password: string) => {
+    setSigningIn(true);
+    setSyncError('');
+    setCanOfferAdminClaim(false);
+    const p = claimAdminAccount(password).then((profile) => {
+      setUserProfile(profile);
+      setProfileSetupOpen(false);
+    });
+    activeAuthActionRef.current = p;
+    try {
+      await p;
+    } catch (err) {
+      const friendly = mapFirebaseAuthError(err, true);
+      if (friendly) setSyncError(friendly);
+    } finally {
+      activeAuthActionRef.current = null;
       setSigningIn(false);
     }
   };
@@ -287,6 +420,7 @@ function NursingProductivityApp() {
   const handleSignOut = async () => {
     pendingRegisterRef.current = null;
     setEditingRecord(null);
+    setAutoResetNotice('');
     await signOutFirebase();
   };
 
@@ -396,8 +530,16 @@ function NursingProductivityApp() {
         onChangeTheme={setThemeMode}
         signingIn={signingIn}
         errorMsg={syncError}
+        canOfferAdminClaim={canOfferAdminClaim}
+        onLoginWithEmailOrUsername={handleLoginWithEmailOrUsername}
+        onRegisterWithEmail={handleRegisterWithEmail}
+        onClaimAdmin={handleClaimAdmin}
         onLoginWithGoogle={() => handleSignIn()}
         onRegisterWithGoogle={(draft) => handleSignIn(draft)}
+        onClearError={() => {
+          setSyncError('');
+          setCanOfferAdminClaim(false);
+        }}
       />
     );
   }
@@ -606,6 +748,12 @@ function NursingProductivityApp() {
             </span>
           </div>
         </div>
+
+        {autoResetNotice && (
+          <div className="mt-3 p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-200">
+            {autoResetNotice}
+          </div>
+        )}
 
         {syncError && (
           <div className="mt-3 p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg text-xs text-rose-800 dark:text-rose-200 break-words">

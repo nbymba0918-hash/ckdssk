@@ -8,6 +8,8 @@ import type {
 } from '../types/nursing';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'nbymba0918@gmail.com';
+export const ADMIN_USERNAME = 'admin';
+export const ADMIN_AUTH_EMAIL = 'admin@ckdssk.sangkhlaburi.local';
 
 export const UNIT_STANDARDS: Record<ClinicalUnit, UnitStandardSpec> = {
   hemodialysis: {
