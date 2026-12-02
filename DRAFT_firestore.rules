@@ -61,7 +61,15 @@ service cloud.firestore {
 
     // 3. Validation Blueprints
     function isValidPosition(pos) {
-      return pos in ['RN', 'PN', 'NA', 'หัวหน้าหอผู้ป่วย'];
+      return pos in [
+        'RN',
+        'PN',
+        'NA',
+        'หัวหน้าหอผู้ป่วย',
+        'นักจิตวิทยา',
+        'นักวิชาการสาธารณสุข',
+        'เจ้าพนักงานสาธารณสุข'
+      ];
     }
 
     function isValidDepartment(dept) {

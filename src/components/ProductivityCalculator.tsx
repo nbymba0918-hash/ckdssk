@@ -232,15 +232,14 @@ export const ProductivityCalculator: React.FC<ProductivityCalculatorProps> = ({
   const handleScopeChange = (scope: 'individual' | 'unit_shift') => {
     setForm((prev) => {
       if (scope === 'individual') {
-        const isRn =
+        const isPrimaryStaff =
           !currentUser ||
-          currentUser.position === 'RN' ||
-          currentUser.position === 'หัวหน้าหอผู้ป่วย';
+          (currentUser.position !== 'PN' && currentUser.position !== 'NA');
         return {
           ...prev,
           recordScope: 'individual',
-          rnCount: isRn ? 1 : 0,
-          naCount: isRn ? 0 : 1,
+          rnCount: isPrimaryStaff ? 1 : 0,
+          naCount: isPrimaryStaff ? 0 : 1,
         };
       }
       return {

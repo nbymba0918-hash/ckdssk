@@ -247,10 +247,10 @@ export function buildSanitizedWorkloadPayload(params: {
   let rnCount = Math.max(0, Math.min(200, Math.floor(form.rnCount || 0)));
   let naCount = Math.max(0, Math.min(200, Math.floor(form.naCount || 0)));
   if (form.recordScope === 'individual' && rnCount + naCount === 0) {
-    if (staffPosition === 'RN' || staffPosition === 'หัวหน้าหอผู้ป่วย') {
-      rnCount = 1;
-    } else {
+    if (staffPosition === 'PN' || staffPosition === 'NA') {
       naCount = 1;
+    } else {
+      rnCount = 1;
     }
   }
 

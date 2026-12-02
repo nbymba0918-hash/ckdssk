@@ -4,7 +4,14 @@ export type ShiftType = 'morning' | 'afternoon' | 'night' | 'full_day';
 
 export type RecordScope = 'individual' | 'unit_shift';
 
-export type StaffPosition = 'RN' | 'PN' | 'NA' | 'หัวหน้าหอผู้ป่วย';
+export type StaffPosition =
+  | 'RN'
+  | 'PN'
+  | 'NA'
+  | 'หัวหน้าหอผู้ป่วย'
+  | 'นักจิตวิทยา'
+  | 'นักวิชาการสาธารณสุข'
+  | 'เจ้าพนักงานสาธารณสุข';
 
 export type UserRole = 'admin' | 'supervisor' | 'user';
 

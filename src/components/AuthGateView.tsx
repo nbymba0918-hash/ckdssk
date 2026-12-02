@@ -14,7 +14,7 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
-import { ADMIN_USERNAME } from '../constants/standards';
+import { ADMIN_USERNAME, STAFF_POSITION_OPTIONS } from '../constants/standards';
 import type {
   ClinicalUnit,
   StaffPosition,
@@ -590,10 +590,11 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
                       }
                       className="w-full px-3 py-2 text-sm bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-input)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B6E4F]/30"
                     >
-                      <option value="RN">พยาบาลวิชาชีพ (RN)</option>
-                      <option value="PN">ผู้ช่วยพยาบาล (PN)</option>
-                      <option value="NA">ผู้ช่วยเหลือคนไข้ (NA)</option>
-                      <option value="หัวหน้าหอผู้ป่วย">หัวหน้าหอผู้ป่วย</option>
+                      {STAFF_POSITION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 

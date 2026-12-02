@@ -3,6 +3,7 @@ import type {
   ClinicalUnit,
   ProductivityStatus,
   ShiftType,
+  StaffPosition,
   ThresholdMode,
   UnitStandardSpec,
 } from '../types/nursing';
@@ -10,6 +11,20 @@ import type {
 export const BOOTSTRAP_ADMIN_EMAIL = 'nbymba0918@gmail.com';
 export const ADMIN_USERNAME = 'admin';
 export const ADMIN_AUTH_EMAIL = 'admin@ckdssk.sangkhlaburi.local';
+
+export const STAFF_POSITION_OPTIONS: ReadonlyArray<{
+  value: StaffPosition;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: 'RN', label: 'พยาบาลวิชาชีพ (RN)', shortLabel: 'RN' },
+  { value: 'PN', label: 'ผู้ช่วยพยาบาล (PN)', shortLabel: 'PN' },
+  { value: 'NA', label: 'ผู้ช่วยเหลือคนไข้ (NA)', shortLabel: 'NA' },
+  { value: 'หัวหน้าหอผู้ป่วย', label: 'หัวหน้าหอผู้ป่วย', shortLabel: 'หัวหน้าหอผู้ป่วย' },
+  { value: 'นักจิตวิทยา', label: 'นักจิตวิทยา', shortLabel: 'นักจิตวิทยา' },
+  { value: 'นักวิชาการสาธารณสุข', label: 'นักวิชาการสาธารณสุข', shortLabel: 'นักวิชาการสาธารณสุข' },
+  { value: 'เจ้าพนักงานสาธารณสุข', label: 'เจ้าพนักงานสาธารณสุข', shortLabel: 'เจ้าพนักงานสาธารณสุข' },
+];
 
 export const UNIT_STANDARDS: Record<ClinicalUnit, UnitStandardSpec> = {
   hemodialysis: {

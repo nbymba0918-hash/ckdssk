@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { UserCheck, X } from 'lucide-react';
+import { STAFF_POSITION_OPTIONS } from '../constants/standards';
 import { saveUserProfile } from '../services/firebaseService';
 import type { ClinicalUnit, StaffPosition, UserProfile } from '../types/nursing';
 
@@ -124,10 +125,11 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
                 onChange={(e) => setPosition(e.target.value as StaffPosition)}
                 className="w-full px-3 py-2 text-sm bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-input)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0B6E4F]/30"
               >
-                <option value="RN">พยาบาลวิชาชีพ (RN)</option>
-                <option value="PN">ผู้ช่วยพยาบาล (PN)</option>
-                <option value="NA">ผู้ช่วยเหลือคนไข้ (NA)</option>
-                <option value="หัวหน้าหอผู้ป่วย">หัวหน้าหอผู้ป่วย</option>
+                {STAFF_POSITION_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 

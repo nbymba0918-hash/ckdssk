@@ -19,7 +19,15 @@
         },
         "position": {
           "type": "string",
-          "enum": ["RN", "PN", "NA", "หัวหน้าหอผู้ป่วย"],
+          "enum": [
+            "RN",
+            "PN",
+            "NA",
+            "หัวหน้าหอผู้ป่วย",
+            "นักจิตวิทยา",
+            "นักวิชาการสาธารณสุข",
+            "เจ้าพนักงานสาธารณสุข"
+          ],
           "description": "Clinical nursing staff position."
         },
         "department": {
@@ -137,7 +145,15 @@
         },
         "staffPosition": {
           "type": "string",
-          "enum": ["RN", "PN", "NA", "หัวหน้าหอผู้ป่วย"]
+          "enum": [
+            "RN",
+            "PN",
+            "NA",
+            "หัวหน้าหอผู้ป่วย",
+            "นักจิตวิทยา",
+            "นักวิชาการสาธารณสุข",
+            "เจ้าพนักงานสาธารณสุข"
+          ]
         },
         "recordScope": {
           "type": "string",

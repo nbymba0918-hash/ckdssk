@@ -13,6 +13,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { STAFF_POSITION_OPTIONS } from '../constants/standards';
 import {
   adminClearAllOperationalData,
   adminDeleteUser,
@@ -576,10 +577,11 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                           }
                           className="px-2 py-1 text-xs bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-input)] rounded-md"
                         >
-                          <option value="RN">RN</option>
-                          <option value="PN">PN</option>
-                          <option value="NA">NA</option>
-                          <option value="หัวหน้าหอผู้ป่วย">หัวหน้าหอผู้ป่วย</option>
+                          {STAFF_POSITION_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.shortLabel}
+                            </option>
+                          ))}
                         </select>
                       </td>
 
